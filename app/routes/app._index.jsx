@@ -1,9 +1,7 @@
 ﻿import { useState, useEffect } from "react";
-import { json } from "@remix-run/node";
-import { useLoaderData, useSubmit, useNavigation, useActionData } from "@remix-run/react";
+import { useLoaderData, useSubmit, useNavigation, useActionData } from "react-router";
 import {
   Page,
-  Layout,
   Card,
   BlockStack,
   InlineStack,
@@ -95,12 +93,12 @@ export const loader = async ({ request }) => {
     }
   }
 
-  return json({
+  return {
     settings: { ...DEFAULT_SETTINGS, ...savedSettings },
     shopId: shopData?.id || "",
     shop: session.shop,
     apiKey: process.env.SHOPIFY_API_KEY || "",
-  });
+  };
 };
 
 export const action = async ({ request }) => {
@@ -144,10 +142,10 @@ export const action = async ({ request }) => {
   const errors = result?.data?.metafieldsSet?.userErrors || [];
 
   if (errors.length > 0) {
-    return json({ status: "error", message: errors[0].message });
+    return { status: "error", message: errors[0].message };
   }
 
-  return json({ status: "success", message: "Quick Checkout Bar settings saved!" });
+  return { status: "success", message: "Quick Checkout Bar settings saved!" };
 };
 
 export default function Index() {
@@ -184,7 +182,6 @@ export default function Index() {
     submit(formData, { method: "post" });
   };
 
-  // 对应 extensions/quick-checkout-bar/blocks/quick-checkout-bar.liquid 文件名
   const themeEditorUrl = `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${apiKey}/quick-checkout-bar`;
 
   return (

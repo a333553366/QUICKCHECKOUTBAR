@@ -1,4 +1,4 @@
-FROM node:20-alpine
+FROM node:22-alpine
 RUN apk add --no-cache openssl
 
 EXPOSE 3000
@@ -13,10 +13,10 @@ RUN npm install
 
 COPY . .
 
-# ÔÚ¹¹½¨¾µÏñÊ±Ö±½ÓÉú³ÉºÃ Prisma Client ´úÂë
+# ï¿½Ú¹ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½Ê±Ö±ï¿½ï¿½ï¿½ï¿½ï¿½Éºï¿½ Prisma Client ï¿½ï¿½ï¿½ï¿½
 RUN npx prisma generate
 
 RUN npm run build
 
-# Æô¶¯Ê±×Ô¶¯Í¬²½±í½á¹¹µ½ PostgreSQL£¬È»ºóÆô¶¯·þÎñ
+# ï¿½ï¿½ï¿½ï¿½Ê±ï¿½Ô¶ï¿½Í¬ï¿½ï¿½ï¿½ï¿½ï¿½á¹¹ï¿½ï¿½ PostgreSQLï¿½ï¿½È»ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½ï¿½
 CMD ["sh", "-c", "npx prisma db push --accept-data-loss && npx react-router-serve ./build/server/index.js"]
