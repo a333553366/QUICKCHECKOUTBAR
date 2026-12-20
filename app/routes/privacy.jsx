@@ -12,7 +12,7 @@ export default function PrivacyPolicy() {
       }}
     >
       <h1 style={{ fontSize: "28px", marginBottom: "8px" }}>
-        Privacy Policy for Velo Announcement Bar
+        Privacy Policy for Quick Checkout Bar
       </h1>
       <p style={{ color: "#6b7280", marginBottom: "24px" }}>
         Effective Date: December 2026
@@ -21,8 +21,8 @@ export default function PrivacyPolicy() {
       <section style={{ marginBottom: "20px" }}>
         <h2 style={{ fontSize: "18px" }}>1. Overview</h2>
         <p>
-          Velo Announcement Bar (&quot;the App&quot;) provides customizable
-          announcement bars for Shopify stores. This Privacy Policy describes
+          Quick Checkout Bar (&quot;the App&quot;) provides customizable
+          quick checkout bars for Shopify stores. This Privacy Policy describes
           how information is collected, used, and protected when you install or
           use the App.
         </p>
@@ -38,12 +38,12 @@ export default function PrivacyPolicy() {
           <li>
             <strong>Store Information:</strong> Your Shopify shop domain,
             store email, and theme/metafield configurations needed to display
-            your announcement bar.
+            your quick checkout bar.
           </li>
           <li>
             <strong>Product &amp; Collection Metadata:</strong> Read-only
             access to product and collection details (<code>read_products</code>)
-            so you can link announcement bar buttons to store pages.
+            so you can link quick checkout bar buttons to store pages.
           </li>
           <li>
             <strong>Storefront Visitors:</strong> The App does not collect,
@@ -56,7 +56,7 @@ export default function PrivacyPolicy() {
       <section style={{ marginBottom: "20px" }}>
         <h2 style={{ fontSize: "18px" }}>3. How We Use Information</h2>
         <p>
-          Collected data is used strictly to render your announcement bar on
+          Collected data is used strictly to render your quick checkout bar on
           your storefront, save your customization settings, and provide
           technical support. We never sell, rent, or share merchant data with
           third parties for advertising.
@@ -82,8 +82,8 @@ export default function PrivacyPolicy() {
         <p>
           If you have questions about this Privacy Policy or your data,
           contact us at{" "}
-          <a href="mailto:RomyGilbert6090@outlook.com">
-            support@announcementbar.online
+          <a href="mailto:KilianAlex1784@hotmail.com">
+            KilianAlex1784@hotmail.com
           </a>
           .
         </p>
