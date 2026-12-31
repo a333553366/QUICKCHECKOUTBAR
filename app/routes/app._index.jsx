@@ -1,4 +1,4 @@
-﻿import { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useLoaderData, useSubmit, useNavigation, useActionData } from "react-router";
 import {
   Page,
@@ -17,7 +17,14 @@ import {
   Badge,
 } from "@shopify/polaris";
 import { TitleBar } from "@shopify/app-bridge-react";
-import { authenticate } from "../shopify.server";
+import {
+  authenticate,
+  MONTHLY_PLAN,
+  ANNUAL_PLAN,
+} from "../shopify.server";
+
+// 正式上线收费设为 false；若需在开发店测试订阅流程可临时改为 true
+const IS_TEST_BILLING = false;
 
 const DEFAULT_SETTINGS = {
   enabled: true,
@@ -68,7 +75,20 @@ const COLOR_PRESETS = [
 ];
 
 export const loader = async ({ request }) => {
-  const { admin, session } = await authenticate.admin(request);
+  const { admin, billing, session } = await authenticate.admin(request);
+
+  let hasActivePayment = false;
+  try {
+    if (billing && typeof billing.check === "function") {
+      const billingCheck = await billing.check({
+        plans: [MONTHLY_PLAN, ANNUAL_PLAN],
+        isTest: IS_TEST_BILLING,
+      });
+      hasActivePayment = Boolean(billingCheck?.hasActivePayment);
+    }
+  } catch (billingErr) {
+    console.warn("Billing check bypassed:", billingErr?.message || billingErr);
+  }
 
   const response = await admin.graphql(`
     query GetQuickCheckoutSettings {
@@ -98,12 +118,42 @@ export const loader = async ({ request }) => {
     shopId: shopData?.id || "",
     shop: session.shop,
     apiKey: process.env.SHOPIFY_API_KEY || "",
+    hasActivePayment,
   };
 };
 
 export const action = async ({ request }) => {
-  const { admin } = await authenticate.admin(request);
+  const { admin, billing, session } = await authenticate.admin(request);
   const formData = await request.formData();
+  const intent = String(formData.get("intent") ?? "save");
+
+  // 发起订阅请求（月付 $78 / 年付 $798）
+  if (intent === "subscribe") {
+    try {
+      const planType = String(formData.get("planType") ?? "monthly");
+      const selectedPlan = planType === "annual" ? ANNUAL_PLAN : MONTHLY_PLAN;
+      const returnUrl = `https://${session.shop}/admin/apps/${process.env.SHOPIFY_API_KEY}`;
+
+      await billing.request({
+        session,
+        plan: selectedPlan,
+        isTest: IS_TEST_BILLING,
+        returnUrl,
+      });
+    } catch (error) {
+      if (error instanceof Response) {
+        const redirectUrl =
+          error.headers.get("X-Shopify-API-Request-Failure-Reauthorize-Url") ||
+          error.headers.get("Location");
+
+        if (redirectUrl) {
+          return { confirmationUrl: redirectUrl };
+        }
+        throw error;
+      }
+      throw error;
+    }
+  }
 
   const shopId = formData.get("shopId");
   const rawSettings = formData.get("settings");
@@ -149,17 +199,37 @@ export const action = async ({ request }) => {
 };
 
 export default function Index() {
-  const { settings: initialSettings, shopId, shop, apiKey } = useLoaderData();
+  const { settings: initialSettings, shopId, shop, apiKey, hasActivePayment } = useLoaderData();
   const actionData = useActionData();
   const submit = useSubmit();
   const navigation = useNavigation();
 
   const [formState, setFormState] = useState(initialSettings);
-  const isSaving = navigation.state === "submitting";
+
+  const submittingIntent =
+    navigation.state === "submitting"
+      ? String(navigation.formData?.get("intent") ?? "")
+      : "";
+  const isSaving =
+    navigation.state === "submitting" && submittingIntent !== "subscribe";
+  const submittingPlan =
+    submittingIntent === "subscribe"
+      ? String(navigation.formData?.get("planType") ?? "")
+      : null;
 
   useEffect(() => {
     setFormState(initialSettings);
   }, [initialSettings]);
+
+  useEffect(() => {
+    if (actionData?.confirmationUrl) {
+      if (window.top) {
+        window.top.location.href = actionData.confirmationUrl;
+      } else {
+        window.location.href = actionData.confirmationUrl;
+      }
+    }
+  }, [actionData]);
 
   const updateField = (key, value) => {
     setFormState((prev) => ({ ...prev, [key]: value }));
@@ -177,9 +247,14 @@ export default function Index() {
 
   const handleSave = () => {
     const formData = new FormData();
+    formData.append("intent", "save");
     formData.append("shopId", shopId);
     formData.append("settings", JSON.stringify(formState));
     submit(formData, { method: "post" });
+  };
+
+  const handleSubscribe = (planType) => {
+    submit({ intent: "subscribe", planType }, { method: "post" });
   };
 
   const themeEditorUrl = `https://${shop}/admin/themes/current/editor?context=apps&activateAppId=${apiKey}/quick-checkout-bar`;
@@ -214,6 +289,101 @@ export default function Index() {
         {actionData?.status === "error" && (
           <Banner tone="critical" title={actionData.message} />
         )}
+
+        {/* 双订阅计划展示区：月付 $78 / 年付 $798 */}
+        <Card>
+          <BlockStack gap="300">
+            <InlineStack align="space-between" blockAlign="center">
+              <InlineStack gap="200" blockAlign="center">
+                <Text as="h2" variant="headingMd">
+                  Subscription Plan
+                </Text>
+                <Badge tone={hasActivePayment ? "success" : undefined}>
+                  {hasActivePayment ? "Pro Active" : "Free Plan"}
+                </Badge>
+              </InlineStack>
+            </InlineStack>
+
+            <Text as="p" variant="bodySm" tone="subdued">
+              {hasActivePayment
+                ? "Your Pro subscription is active. Enjoy unlimited quick checkout bar customization and priority support."
+                : "Upgrade to Pro to unlock full customization, conversion triggers, and priority support."}
+            </Text>
+
+            {!hasActivePayment && (
+              <InlineGrid columns={{ xs: 1, sm: 2 }} gap="400">
+                <Box
+                  padding="400"
+                  borderWidth="025"
+                  borderColor="border"
+                  borderRadius="200"
+                >
+                  <BlockStack gap="300">
+                    <Text as="h3" variant="headingSm">
+                      Monthly Plan
+                    </Text>
+                    <InlineStack gap="100" blockAlign="baseline">
+                      <Text as="span" variant="headingLg">
+                        $78
+                      </Text>
+                      <Text as="span" variant="bodySm" tone="subdued">
+                        / month
+                      </Text>
+                    </InlineStack>
+                    <Text as="p" variant="bodySm" tone="subdued">
+                      Billed every 30 days. Cancel anytime.
+                    </Text>
+                    <Button
+                      variant="primary"
+                      loading={submittingPlan === "monthly"}
+                      disabled={Boolean(submittingPlan)}
+                      onClick={() => handleSubscribe("monthly")}
+                    >
+                      Subscribe Monthly ($78/mo)
+                    </Button>
+                  </BlockStack>
+                </Box>
+
+                <Box
+                  padding="400"
+                  borderWidth="050"
+                  borderColor="border-success"
+                  background="bg-surface-success"
+                  borderRadius="200"
+                >
+                  <BlockStack gap="300">
+                    <InlineStack align="space-between" blockAlign="center">
+                      <Text as="h3" variant="headingSm">
+                        Annual Plan
+                      </Text>
+                      <Badge tone="success">Save ~15%</Badge>
+                    </InlineStack>
+                    <InlineStack gap="100" blockAlign="baseline">
+                      <Text as="span" variant="headingLg">
+                        $798
+                      </Text>
+                      <Text as="span" variant="bodySm" tone="subdued">
+                        / year
+                      </Text>
+                    </InlineStack>
+                    <Text as="p" variant="bodySm" tone="subdued">
+                      $66.50/mo equivalent ($138 off per year). Billed once per year.
+                    </Text>
+                    <Button
+                      variant="primary"
+                      tone="success"
+                      loading={submittingPlan === "annual"}
+                      disabled={Boolean(submittingPlan)}
+                      onClick={() => handleSubscribe("annual")}
+                    >
+                      Subscribe Annual ($798/yr)
+                    </Button>
+                  </BlockStack>
+                </Box>
+              </InlineGrid>
+            )}
+          </BlockStack>
+        </Card>
 
         {/* 1. 顶部实时预览区 */}
         <Card>
